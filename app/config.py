@@ -1,6 +1,8 @@
 import os
 from dotenv import load_dotenv
 
+_BACKEND_ENV_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".env")
+load_dotenv(_BACKEND_ENV_PATH)
 load_dotenv()
 
 class Config:
