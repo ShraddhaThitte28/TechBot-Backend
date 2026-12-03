@@ -16,7 +16,7 @@ def init_mongo(app):
     mongo_uri = app.config.get("MONGO_URI")
     db_name = app.config.get("MONGO_DB_NAME")
     try:
-        mongo_client = MongoClient(mongo_uri, serverSelectionTimeoutMS=2000)
+        mongo_client = MongoClient(mongo_uri, serverSelectionTimeoutMS=5000)
         mongo_client.admin.command("ping")
         db = mongo_client[db_name]
         
