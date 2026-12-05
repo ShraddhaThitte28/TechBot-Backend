@@ -33,7 +33,7 @@ class AIService:
                 error_code="ai_unconfigured"
             )
 
-        base_url = current_app.config.get("AI_PROVIDER_BASE_URL", "https://api.groq.com/openai/v1")
+        base_url = current_app.config.get("AI_PROVIDER_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai/")
         timeout = current_app.config.get("AI_REQUEST_TIMEOUT", 25)
         # Default 0: the SDK must not silently repeat requests; retries are explicit, user-triggered actions.
         max_retries = current_app.config.get("AI_MAX_RETRIES", 0)
@@ -76,7 +76,7 @@ class AIService:
             "content": current_user_message
         })
 
-        model_name = current_app.config.get("AI_MODEL_NAME", "openai/gpt-oss-20b")
+        model_name = current_app.config.get("AI_MODEL_NAME", "gemini-3.5-flash-lite")
         max_tokens = current_app.config.get("AI_MAX_TOKENS", 1024)
         temperature = current_app.config.get("AI_TEMPERATURE", 0.7)
         cache_enabled = bool(current_app.config.get("AI_CACHE_ENABLED", True))
@@ -130,35 +130,35 @@ class AIService:
             return cleaned_reply
 
         except RateLimitError as err:
-            logger.warning(f"Groq Rate Limit Exceeded: {err}")
+            logger.warning(f"AI provider rate limit exceeded: {err}")
             raise AIServiceError(
                 message="The AI service is temporarily busy due to rate limits. Please wait a moment and try again.",
                 status_code=429,
                 error_code="rate_limit_exceeded"
             )
         except APITimeoutError as err:
-            logger.warning(f"Groq API Timeout: {err}")
+            logger.warning(f"AI provider timeout: {err}")
             raise AIServiceError(
                 message="The AI model took too long to respond. Please try again.",
                 status_code=504,
                 error_code="ai_timeout"
             )
         except AuthenticationError as err:
-            logger.error(f"Groq Authentication Error: {err}")
+            logger.error(f"AI provider authentication error: {err}")
             raise AIServiceError(
                 message="The AI assistant is temporarily unavailable. Please try again later.",
                 status_code=502,
                 error_code="ai_auth_failed"
             )
         except PermissionDeniedError as err:
-            logger.error(f"Groq Permission Denied: {err}")
+            logger.error(f"AI provider permission denied: {err}")
             raise AIServiceError(
                 message="The AI assistant is temporarily unavailable. Please try again later.",
                 status_code=502,
                 error_code="ai_auth_failed"
             )
         except APIConnectionError as err:
-            logger.error(f"Groq API Connection Error: {err}")
+            logger.error(f"AI provider connection error: {err}")
             raise AIServiceError(
                 message="Could not reach the AI service. Please check your connection and try again.",
                 status_code=502,
@@ -166,7 +166,7 @@ class AIService:
             )
         except APIStatusError as err:
             # Any other non-2xx provider response (e.g. 400, 404, 500, 503)
-            logger.error(f"Groq API status error {getattr(err, 'status_code', '?')}: {err}")
+            logger.error(f"AI provider status error {getattr(err, 'status_code', '?')}: {err}")
             raise AIServiceError(
                 message="The AI service returned an error. Please try again in a moment.",
                 status_code=502,

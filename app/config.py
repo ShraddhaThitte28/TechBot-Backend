@@ -33,11 +33,11 @@ class Config:
     # CORS Configuration
     CORS_ORIGINS = [origin.strip() for origin in os.getenv("CORS_ORIGINS", "http://localhost:3000").split(",") if origin.strip()]
 
-    # AI Model Provider Configuration (Groq Cloud API)
+    # AI Model Provider Configuration (Google Gemini OpenAI-Compatible API)
     # Note: Flask will start even if AI_API_KEY is not configured
-    AI_PROVIDER_BASE_URL = os.getenv("AI_PROVIDER_BASE_URL", "https://api.groq.com/openai/v1")
+    AI_PROVIDER_BASE_URL = os.getenv("AI_PROVIDER_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai/")
     AI_API_KEY = os.getenv("AI_API_KEY")
-    AI_MODEL_NAME = os.getenv("AI_MODEL_NAME", "openai/gpt-oss-20b")
+    AI_MODEL_NAME = os.getenv("AI_MODEL_NAME", "gemini-3.5-flash-lite")
     AI_MAX_TOKENS = int(os.getenv("AI_MAX_TOKENS", "1024"))
     AI_TEMPERATURE = float(os.getenv("AI_TEMPERATURE", "0.7"))
     AI_REQUEST_TIMEOUT = int(os.getenv("AI_REQUEST_TIMEOUT", "25"))
