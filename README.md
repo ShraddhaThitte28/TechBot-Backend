@@ -4,9 +4,11 @@ Production **Flask + Flask-SocketIO + MongoDB** backend for **TechBot – AI Mul
 
 - **Live Backend URL (Render):** https://techbot-backend-d5fd.onrender.com
 - **Live Health Endpoint:** https://techbot-backend-d5fd.onrender.com/api/health
+- **Live Frontend URL (Vercel):** https://tech-bot-frontend.vercel.app
 - **Backend GitHub Repository:** https://github.com/ShraddhaThitte28/TechBot-Backend
 - **Frontend GitHub Repository:** https://github.com/ShraddhaThitte28/TechBot-Frontend
-- **Live Frontend URL (Vercel):** https://tech-bot-frontend.vercel.app
+- **Shared System Architecture:** https://github.com/ShraddhaThitte28/TechBot-Frontend/blob/main/docs/ARCHITECTURE.md
+- **Shared Project Documentation:** https://github.com/ShraddhaThitte28/TechBot-Frontend/blob/main/docs/PROJECT_DOCUMENTATION.md
 
 ---
 
@@ -25,7 +27,7 @@ Production **Flask + Flask-SocketIO + MongoDB** backend for **TechBot – AI Mul
 | `dnspython` | `2.7.0` | SRV DNS resolution for `mongodb+srv://` Atlas URIs |
 | `PyJWT` | `2.10.1` | `HS256` JWT token issuance & verification |
 | `bcrypt` | `4.2.1` | Salted password hashing |
-| `openai` | `1.63.2` | OpenAI-compatible SDK for Groq Cloud API |
+| `openai` | `1.63.2` | OpenAI-compatible Python SDK (configured for **OpenRouter** in production) |
 | `python-dotenv` | `1.0.1` | Local `.env` loading |
 
 ---
@@ -54,7 +56,7 @@ backend/
 │   │   ├── preferences_routes.py # /api/preferences
 │   │   └── admin_routes.py       # GET /api/admin/analytics ($facet aggregation)
 │   └── services/
-│       ├── ai_service.py         # Groq OpenAI-compatible client, error translation, caching
+│       ├── ai_service.py         # OpenAI-compatible AI client (OpenRouter), error translation, caching
 │       ├── cache_service.py      # Thread-safe bounded LRU+TTL ResponseCache
 │       └── prompts.py            # Dual-persona system prompts & category tone modifiers
 ├── tests/                        # test_day2.py – test_day11.py (107 automated tests)
@@ -106,7 +108,7 @@ backend/
 | 8 | `PATCH` | `/api/conversations/<conversation_id>/rename` | JWT | Atomically rename owned conversation (`find_one_and_update`) |
 | 9 | `PATCH` | `/api/conversations/<conversation_id>/category` | JWT | Atomically update category (`find_one_and_update`) |
 | 10 | `DELETE` | `/api/conversations/<conversation_id>` | JWT | Delete owned conversation & cascade-delete messages |
-| 11 | `POST` | `/api/chat/message` | JWT | Send message (<= 8,000 chars), 20-msg context, Groq AI, persist |
+| 11 | `POST` | `/api/chat/message` | JWT | Send message (<= 8,000 chars), 20-msg context, OpenRouter AI, persist |
 | 12 | `PATCH` | `/api/chat/messages/<message_id>/rating` | JWT | Rate owned assistant message (`up`/`down`/`null`) + feedback |
 | 13 | `GET` | `/api/preferences` | JWT | Retrieve normalized user preferences |
 | 14 | `PATCH` | `/api/preferences` | JWT | Update & persist user preferences |
@@ -128,8 +130,8 @@ backend/
 
 ## AI Provider Integration & Personas (`app/services/ai_service.py`, `prompts.py`)
 
-- **Provider:** Groq Cloud API via OpenAI-compatible SDK (`AI_PROVIDER_BASE_URL=https://api.groq.com/openai/v1`, `AI_MODEL_NAME=openai/gpt-oss-20b`, `AI_MAX_RETRIES=0`).
-- **Personas:** `technical_assistant` (CS, programming, DSA, SQL, interview prep with off-topic guardrails) and `english_learning_assistant` (grammar, vocabulary, pronunciation, communication).
+- **Production AI Provider:** **OpenRouter** via the OpenAI-compatible Python SDK (`AI_PROVIDER_BASE_URL=https://openrouter.ai/api/v1`, `AI_MODEL_NAME=openrouter/free`, `AI_MAX_TOKENS=2048`, `AI_MAX_RETRIES=0`). Provider base URL and model ID are fully environment-configurable.
+- **Personas:** `technical_assistant` (CS, programming, DSA, SQL, interview prep with off-topic guardrails) and `english_learning_assistant` (grammar rules with accurate verb/auxiliary classifications, vocabulary, pronunciation, and clean Markdown formatting).
 - **Category Tone Modifiers:** `general`, `casual`, `professional`, and `creative` dynamically adjust system instructions.
 - **Error Translation:** Maps provider `429`, timeouts (`504`), auth/status/connection errors (`502`), and missing `AI_API_KEY` (`503 ai_unconfigured`) into safe JSON responses without leaking API keys.
 
@@ -149,9 +151,9 @@ backend/
 | `MONGO_URI` | Yes (Prod) | `mongodb://localhost:27017` | MongoDB Atlas SRV URI (RFC 3986 encoded) |
 | `MONGO_DB_NAME` | No | `techbot_db` | MongoDB database name |
 | `CORS_ORIGINS` | Yes (Prod) | `http://localhost:3000` | Comma-separated allowed frontend origins (no trailing slash) |
-| `AI_API_KEY` | Yes (for AI) | — | Groq Cloud API key |
-| `AI_PROVIDER_BASE_URL` | No | `https://api.groq.com/openai/v1` | Groq OpenAI-compatible base URL |
-| `AI_MODEL_NAME` | No | `openai/gpt-oss-20b` | Model identifier |
+| `AI_API_KEY` | Yes (for AI) | — | OpenRouter API key (or compatible provider key) |
+| `AI_PROVIDER_BASE_URL` | Yes (Prod) | `https://generativelanguage.googleapis.com/v1beta/openai/` | Set to `https://openrouter.ai/api/v1` for OpenRouter |
+| `AI_MODEL_NAME` | Yes (Prod) | `gemini-3.5-flash-lite` | Set to `openrouter/free` for OpenRouter |
 | `AI_MAX_TOKENS` | No | `1024` | Max completion tokens per AI response |
 | `AI_TEMPERATURE` | No | `0.7` | Sampling temperature |
 | `AI_REQUEST_TIMEOUT` | No | `25` | Upstream AI request timeout (seconds) |
@@ -205,7 +207,37 @@ All 9 automated backend suites run against isolated `techbot_test_db` with targe
 ---
 
 ## Current Limitations
-- **Groq `AI_API_KEY` Pending:** Production `AI_API_KEY` has not yet been configured on Render due to Groq Console OAuth sign-in issues; real AI replies in production are pending verification (`503 ai_unconfigured` is verified).
 - **Render Free Tier:** Spins down after ~15 minutes of inactivity (~30–60s cold start on first request).
 - **In-Memory State:** `ResponseCache` and `Flask-Limiter` (`memory://`) reset on restart; `-w 1` single worker is required.
 - **Latency Tracking:** Per-message AI response latency is not persisted in MongoDB (`avg_response_latency_ms: null`).
+
+---
+
+## Application Screenshots
+
+*(Hosted in the central documentation folder of [TechBot-Frontend](https://github.com/ShraddhaThitte28/TechBot-Frontend/tree/main/docs/screenshots).)*
+
+### Authentication (Login, Registration & Password Visibility)
+![Login Page](https://raw.githubusercontent.com/ShraddhaThitte28/TechBot-Frontend/main/docs/screenshots/01_Login_Page.jpg)
+![Registration Page](https://raw.githubusercontent.com/ShraddhaThitte28/TechBot-Frontend/main/docs/screenshots/02_Registration_Page.png)
+![Registration Password Visible and Mismatch Validation](https://raw.githubusercontent.com/ShraddhaThitte28/TechBot-Frontend/main/docs/screenshots/09_Registration_password_Visible.png)
+
+### Landing & Assistant Workspaces
+![Assistant Selection](https://raw.githubusercontent.com/ShraddhaThitte28/TechBot-Frontend/main/docs/screenshots/05_Assistant_Selection.png)
+![Technical Assistant Workspace](https://raw.githubusercontent.com/ShraddhaThitte28/TechBot-Frontend/main/docs/screenshots/03_Technical_Assistant.png)
+![English Learning Assistant Workspace](https://raw.githubusercontent.com/ShraddhaThitte28/TechBot-Frontend/main/docs/screenshots/04_English-Learning-Assistant.png)
+
+### Live AI Responses, Chat History & Feedback Ratings
+![Technical Assistant Live Response](https://raw.githubusercontent.com/ShraddhaThitte28/TechBot-Frontend/main/docs/screenshots/12_Technical_Assistance_Response.jpg)
+![English Learning Assistant Live Response](https://raw.githubusercontent.com/ShraddhaThitte28/TechBot-Frontend/main/docs/screenshots/13_English_Learning_Assistance_Response.jpg)
+![Chat History](https://raw.githubusercontent.com/ShraddhaThitte28/TechBot-Frontend/main/docs/screenshots/14_Chat_History.jpg)
+![Response Ratings and Feedback](https://raw.githubusercontent.com/ShraddhaThitte28/TechBot-Frontend/main/docs/screenshots/15_Feedback.jpg)
+
+### Conversation Management (Rename & Delete)
+![Rename Conversation](https://raw.githubusercontent.com/ShraddhaThitte28/TechBot-Frontend/main/docs/screenshots/10_Rename_Conversation.png)
+![Delete Conversation](https://raw.githubusercontent.com/ShraddhaThitte28/TechBot-Frontend/main/docs/screenshots/08_Delete_Conversation.png)
+
+### Personalization Settings & Themes
+![Settings Page](https://raw.githubusercontent.com/ShraddhaThitte28/TechBot-Frontend/main/docs/screenshots/11_Settings_Page.png)
+![Light Theme](https://raw.githubusercontent.com/ShraddhaThitte28/TechBot-Frontend/main/docs/screenshots/07_Light_Theme.png)
+![Dark Theme](https://raw.githubusercontent.com/ShraddhaThitte28/TechBot-Frontend/main/docs/screenshots/06_Dark_Theme.png)
